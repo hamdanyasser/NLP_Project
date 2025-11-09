@@ -1,0 +1,106 @@
+# BiLSTM-CRF NER Configuration
+
+# Data paths
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  train_file: "data/processed/train.txt"
+  dev_file: "data/processed/dev.txt"
+  test_file: "data/processed/test.txt"
+
+# Model artifacts
+artifacts:
+  save_dir: "artifacts"
+  vocab_file: "artifacts/vocab.pkl"
+  model_checkpoint: "artifacts/best_model.pt"
+
+# Model architecture
+model:
+  # Embedding parameters
+  embedding_dim: 100
+  pretrained_embeddings: null  # Path to pretrained embeddings (e.g., Word2Vec)
+  freeze_embeddings: false
+
+  # BiLSTM parameters
+  hidden_size: 256
+  num_layers: 2
+  dropout: 0.5
+  bidirectional: true
+
+  # Character-level features (optional enhancement)
+  use_char_features: false
+  char_embedding_dim: 30
+  char_hidden_size: 50
+
+  # CRF parameters (only for BiLSTM-CRF)
+  use_crf: true  # Set to false for baseline model
+
+# Training parameters
+training:
+  batch_size: 32
+  learning_rate: 0.001
+  num_epochs: 30
+  optimizer: "adam"  # Options: adam, sgd, adamw
+  weight_decay: 0.0001
+
+  # Learning rate scheduling
+  use_lr_scheduler: true
+  lr_scheduler: "step"  # Options: step, plateau, cosine
+  lr_step_size: 10
+  lr_gamma: 0.1
+
+  # Gradient clipping
+  gradient_clip: 5.0
+
+  # Early stopping
+  early_stopping: true
+  patience: 5
+
+  # Checkpointing
+  save_best_only: true
+  metric_for_best: "f1"  # Options: f1, precision, recall, loss
+
+# Evaluation parameters
+evaluation:
+  batch_size: 64
+  output_predictions: true
+  predictions_file: "reports/predictions.txt"
+
+# Data processing
+preprocessing:
+  lowercase: false  # Keep original case for biomedical terms
+  min_word_freq: 1  # Minimum frequency for a word to be in vocab
+  max_seq_length: 128  # Maximum sequence length (for padding/truncation)
+
+# Random seeds for reproducibility
+random_seed: 42
+torch_seed: 42
+numpy_seed: 42
+
+# Device
+device: "cuda"  # Options: cuda, cpu, auto (will auto-detect)
+
+# Logging
+logging:
+  log_level: "INFO"
+  log_interval: 10  # Log every N batches
+  use_tensorboard: false
+  tensorboard_dir: "runs"
+
+# Entity types (BIO tagging)
+entity_types:
+  - "Chemical"
+  - "Disease"
+
+# Special tokens
+special_tokens:
+  pad_token: "<PAD>"
+  unk_token: "<UNK>"
+
+# Tag vocabulary (will be auto-generated but listed here for reference)
+tags:
+  - "O"
+  - "B-Chemical"
+  - "I-Chemical"
+  - "B-Disease"
+  - "I-Disease"
