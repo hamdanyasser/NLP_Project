@@ -1,0 +1,557 @@
+\documentclass[11pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\usepackage{titlesec}
+
+% Page geometry
+\geometry{margin=1in}
+
+% Colors
+\definecolor{primaryblue}{RGB}{0, 102, 204}
+\definecolor{darkgray}{RGB}{50, 50, 50}
+\definecolor{codebg}{RGB}{245, 245, 245}
+\definecolor{codegreen}{RGB}{0, 128, 0}
+
+% Hyperlinks
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    citecolor=primaryblue
+}
+
+% Code listings
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{gray},
+    keywordstyle=\color{primaryblue}\bfseries,
+    commentstyle=\color{codegreen},
+    stringstyle=\color{red},
+    showstringspaces=false,
+    tabsize=4
+}
+
+% Section formatting
+\titleformat{\section}
+    {\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}
+\titleformat{\subsection}
+    {\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+
+% Header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{gray}{NLP Project Guide}}
+\fancyhead[R]{\textcolor{gray}{Yasser Hamdan \& Hassan Najdi}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Custom boxes
+\newtcolorbox{infobox}[1][]{
+    colback=blue!5,
+    colframe=primaryblue,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\newtcolorbox{warningbox}[1][]{
+    colback=orange!5,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\newtcolorbox{commandbox}{
+    colback=codebg,
+    colframe=gray,
+    boxrule=0.5pt
+}
+
+% Title
+\title{
+    \vspace{-1cm}
+    {\Huge\bfseries\color{primaryblue} Biomedical Named Entity Recognition}\\[0.5cm]
+    {\Large NLP Course Project Documentation}\\[0.3cm]
+    {\large BiLSTM-CRF Model for Chemical \& Disease Detection}
+}
+\author{
+    \textbf{Team Members:}\\
+    Yasser Hamdan \& Hassan Najdi\\[0.3cm]
+    \textit{Supervisor: Dr. Ali Ezzedine}
+}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\vfill
+\begin{center}
+\begin{tcolorbox}[colback=gray!10, colframe=gray, width=0.8\textwidth]
+\centering
+\textbf{Project Repository}\\
+\url{https://github.com/hamdanyasser/NLP_Project}
+\end{tcolorbox}
+\end{center}
+\vfill
+
+\newpage
+\tableofcontents
+\newpage
+
+%==============================================================================
+\section{Project Overview}
+%==============================================================================
+
+\subsection{What is Named Entity Recognition (NER)?}
+
+Named Entity Recognition is a subtask of Natural Language Processing (NLP) that identifies and classifies named entities in text into predefined categories. In our case, we focus on \textbf{biomedical NER}, which extracts medical entities from scientific text.
+
+\begin{infobox}[Our Goal]
+Build a system that can automatically identify:
+\begin{itemize}
+    \item \textbf{Chemical entities}: drugs, compounds, medications
+    \item \textbf{Disease entities}: conditions, symptoms, disorders
+\end{itemize}
+\end{infobox}
+
+\subsection{Example}
+
+\begin{center}
+\begin{tcolorbox}[colback=white, colframe=gray, width=0.9\textwidth]
+\textbf{Input:} ``Aspirin is commonly used to treat headaches and reduce fever.''\\[0.3cm]
+\textbf{Output:}
+\begin{itemize}[noitemsep]
+    \item \colorbox{green!20}{Aspirin} $\rightarrow$ \textbf{Chemical}
+    \item \colorbox{red!20}{headaches} $\rightarrow$ \textbf{Disease}
+    \item \colorbox{red!20}{fever} $\rightarrow$ \textbf{Disease}
+\end{itemize}
+\end{tcolorbox}
+\end{center}
+
+\subsection{Why This Project?}
+
+\begin{enumerate}
+    \item \textbf{Practical Application}: Helps researchers and doctors quickly extract information from medical literature
+    \item \textbf{Learning Opportunity}: Combines multiple NLP concepts (embeddings, RNNs, sequence labeling)
+    \item \textbf{Challenging Problem}: Biomedical text has complex terminology and ambiguous entity boundaries
+\end{enumerate}
+
+%==============================================================================
+\section{Technical Background}
+%==============================================================================
+
+\subsection{BIO Tagging Scheme}
+
+We use the \textbf{BIO} (Beginning, Inside, Outside) tagging scheme to label each token:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Tag} & \textbf{Meaning} \\
+\midrule
+\texttt{B-Chemical} & Beginning of a Chemical entity \\
+\texttt{I-Chemical} & Inside a Chemical entity (continuation) \\
+\texttt{B-Disease} & Beginning of a Disease entity \\
+\texttt{I-Disease} & Inside a Disease entity (continuation) \\
+\texttt{O} & Outside any entity \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Example:}
+\begin{center}
+\begin{tabular}{cccccc}
+\toprule
+Token & Metformin & treats & type & 2 & diabetes \\
+\midrule
+Tag & B-Chemical & O & B-Disease & I-Disease & I-Disease \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Model Architecture: BiLSTM-CRF}
+
+Our model consists of three main components:
+
+\begin{enumerate}
+    \item \textbf{Embedding Layer}: Converts words to dense vectors
+    \item \textbf{BiLSTM Layer}: Captures contextual information from both directions
+    \item \textbf{CRF Layer}: Ensures valid tag sequences
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\begin{tcolorbox}[colback=white, colframe=primaryblue, width=0.8\textwidth]
+\centering
+\textbf{Model Architecture}\\[0.5cm]
+\begin{tabular}{c}
+Input Tokens \\
+$\downarrow$ \\
+\fbox{Word Embedding Layer} \\
+$\downarrow$ \\
+\fbox{Bidirectional LSTM} \\
+$\downarrow$ \\
+\fbox{Linear Layer} \\
+$\downarrow$ \\
+\fbox{CRF Layer} \\
+$\downarrow$ \\
+Output Tags
+\end{tabular}
+\end{tcolorbox}
+\end{figure}
+
+\subsubsection{Why BiLSTM?}
+
+\begin{itemize}
+    \item \textbf{Bidirectional}: Reads text left-to-right AND right-to-left
+    \item \textbf{LSTM}: Can remember long-range dependencies
+    \item \textbf{Context}: Each word gets information from entire sentence
+\end{itemize}
+
+\subsubsection{Why CRF?}
+
+The Conditional Random Field (CRF) layer is crucial because:
+\begin{itemize}
+    \item Prevents invalid sequences (e.g., \texttt{I-Disease} cannot follow \texttt{O})
+    \item Learns transition probabilities between tags
+    \item Considers the entire sequence when making predictions
+\end{itemize}
+
+\begin{warningbox}[Important]
+We implemented the CRF layer \textbf{from scratch} in PyTorch. This is one of the key technical achievements of our project.
+\end{warningbox}
+
+%==============================================================================
+\section{Dataset: BC5CDR}
+%==============================================================================
+
+We use the \textbf{BioCreative V Chemical Disease Relation (BC5CDR)} corpus.
+
+\subsection{Dataset Statistics}
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Split} & \textbf{Sentences} & \textbf{Chemicals} & \textbf{Diseases} \\
+\midrule
+Training & 4,560 & 5,203 & 4,182 \\
+Development & 4,581 & 5,347 & 4,246 \\
+Test & 4,797 & 5,385 & 4,424 \\
+\midrule
+\textbf{Total} & \textbf{13,938} & \textbf{15,935} & \textbf{12,852} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Data Format}
+
+The data is in \textbf{CoNLL format} (one token per line):
+
+\begin{lstlisting}
+Aspirin    B-Chemical
+is         O
+used       O
+to         O
+treat      O
+headaches  B-Disease
+.          O
+
+Metformin  B-Chemical
+treats     O
+diabetes   B-Disease
+.          O
+\end{lstlisting}
+
+%==============================================================================
+\section{Project Structure}
+%==============================================================================
+
+\begin{lstlisting}[language=bash]
+NLP_Project/
+|-- config/
+|   |-- config.yaml          # Full training config
+|   |-- config_test.yaml     # Quick test config (3 epochs)
+|
+|-- data/
+|   |-- raw/                  # Original BC5CDR files
+|   |-- processed/            # Preprocessed .txt files
+|
+|-- src/
+|   |-- data/
+|   |   |-- preprocess.py     # Data preprocessing
+|   |   |-- dataset.py        # PyTorch Dataset class
+|   |
+|   |-- models/
+|   |   |-- bilstm_crf.py     # Main model (BiLSTM + CRF)
+|   |   |-- crf.py            # CRF implementation from scratch
+|   |
+|   |-- training/
+|   |   |-- train.py          # Training script
+|   |   |-- eval.py           # Evaluation script
+|   |
+|   |-- utils/
+|       |-- vocab.py          # Vocabulary classes
+|       |-- metrics.py        # F1, Precision, Recall
+|
+|-- artifacts/                # Saved models & vocabularies
+|-- reports/                  # Evaluation results
+|-- demo.py                   # Streamlit demo app
+|-- requirements.txt          # Python dependencies
+\end{lstlisting}
+
+%==============================================================================
+\section{How to Run the Project}
+%==============================================================================
+
+\subsection{Step 1: Setup Environment}
+
+\begin{commandbox}
+\begin{lstlisting}[language=bash]
+# Clone the repository
+git clone https://github.com/hamdanyasser/NLP_Project.git
+cd NLP_Project
+
+# Install dependencies
+pip install -r requirements.txt
+\end{lstlisting}
+\end{commandbox}
+
+\subsection{Step 2: Preprocess Data}
+
+\begin{commandbox}
+\begin{lstlisting}[language=bash]
+python -m src.data.preprocess
+\end{lstlisting}
+\end{commandbox}
+
+This converts raw data files to the format our model expects.
+
+\subsection{Step 3: Train the Model}
+
+\textbf{Option A: Quick Test (3 epochs, ~2 minutes)}
+\begin{commandbox}
+\begin{lstlisting}[language=bash]
+python -m src.training.train --config config/config_test.yaml --model bilstm_crf
+\end{lstlisting}
+\end{commandbox}
+
+\textbf{Option B: Full Training (30 epochs, ~50 minutes)}
+\begin{commandbox}
+\begin{lstlisting}[language=bash]
+python -m src.training.train --config config/config.yaml --model bilstm_crf
+\end{lstlisting}
+\end{commandbox}
+
+\subsection{Step 4: Evaluate on Test Set}
+
+\begin{commandbox}
+\begin{lstlisting}[language=bash]
+python -m src.training.eval --config config/config.yaml --model bilstm_crf
+\end{lstlisting}
+\end{commandbox}
+
+\subsection{Step 5: Run the Demo}
+
+\begin{commandbox}
+\begin{lstlisting}[language=bash]
+streamlit run demo.py
+\end{lstlisting}
+\end{commandbox}
+
+Then open \url{http://localhost:8501} in your browser.
+
+%==============================================================================
+\section{Configuration Parameters}
+%==============================================================================
+
+Key parameters in \texttt{config/config.yaml}:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\midrule
+\texttt{embedding\_dim} & 100 & Word embedding dimension \\
+\texttt{hidden\_size} & 256 & LSTM hidden state size \\
+\texttt{num\_layers} & 2 & Number of LSTM layers \\
+\texttt{dropout} & 0.5 & Dropout rate \\
+\texttt{batch\_size} & 32 & Training batch size \\
+\texttt{learning\_rate} & 0.001 & Adam optimizer LR \\
+\texttt{num\_epochs} & 30 & Maximum training epochs \\
+\texttt{early\_stopping} & True & Stop if no improvement \\
+\texttt{patience} & 5 & Epochs to wait before stopping \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%==============================================================================
+\section{Expected Results}
+%==============================================================================
+
+\subsection{Performance Metrics}
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{Test Config (3 epochs)} & \textbf{Full Config (30 epochs)} \\
+\midrule
+Precision & 69.2\% & \textbf{83.4\%} \\
+Recall & 32.8\% & \textbf{58.7\%} \\
+F1 Score & 44.5\% & \textbf{68.9\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Understanding the Metrics}
+
+\begin{itemize}
+    \item \textbf{Precision}: When model predicts an entity, how often is it correct?
+    \item \textbf{Recall}: Of all true entities, how many did the model find?
+    \item \textbf{F1 Score}: Harmonic mean of Precision and Recall (main metric)
+\end{itemize}
+
+%==============================================================================
+\section{Key Implementation Details}
+%==============================================================================
+
+\subsection{CRF Layer (from scratch)}
+
+The CRF layer is implemented in \texttt{src/models/crf.py}. Key components:
+
+\begin{enumerate}
+    \item \textbf{Transition Matrix}: Learnable parameters for tag-to-tag transitions
+    \item \textbf{Forward Algorithm}: Computes partition function (normalization)
+    \item \textbf{Viterbi Algorithm}: Finds best tag sequence during inference
+\end{enumerate}
+
+\subsection{Loss Function}
+
+We use negative log-likelihood loss:
+\begin{equation}
+\mathcal{L} = -\log P(y|x) = -\left( \text{score}(x, y) - \log Z(x) \right)
+\end{equation}
+
+Where:
+\begin{itemize}
+    \item $\text{score}(x, y)$ = emission scores + transition scores
+    \item $Z(x)$ = partition function (sum over all possible sequences)
+\end{itemize}
+
+%==============================================================================
+\section{Demo Application}
+%==============================================================================
+
+The Streamlit demo provides an interactive interface:
+
+\begin{enumerate}
+    \item Enter biomedical text in the input box
+    \item Click ``Analyze Text''
+    \item See highlighted entities:
+    \begin{itemize}
+        \item \colorbox{green!30}{Green} = Chemical/Drug
+        \item \colorbox{red!30}{Red} = Disease
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Example Sentences to Try}
+
+\begin{itemize}
+    \item ``Aspirin is commonly used to treat headaches and reduce fever.''
+    \item ``Metformin is the first-line treatment for type 2 diabetes mellitus.''
+    \item ``Ibuprofen can cause gastrointestinal bleeding in some patients.''
+    \item ``Doxorubicin is used to treat breast cancer but may cause cardiotoxicity.''
+\end{itemize}
+
+%==============================================================================
+\section{Task Division}
+%==============================================================================
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Task} & \textbf{Assigned To} \\
+\midrule
+Data preprocessing & TBD \\
+BiLSTM implementation & TBD \\
+CRF implementation & TBD \\
+Training pipeline & TBD \\
+Evaluation \& metrics & TBD \\
+Demo application & TBD \\
+Documentation & TBD \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textit{(Fill in based on your agreement)}
+
+%==============================================================================
+\section{Timeline}
+%==============================================================================
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Week} & \textbf{Task} & \textbf{Deliverable} \\
+\midrule
+Week 1 & Project setup \& data exploration & Preprocessed data \\
+Week 2 & Model implementation & Working BiLSTM-CRF \\
+Week 3 & Training \& tuning & Trained model \\
+Week 4 & Evaluation \& demo & Final results \& demo \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%==============================================================================
+\section{Resources \& References}
+%==============================================================================
+
+\subsection{Papers}
+\begin{enumerate}
+    \item Lample et al. (2016) - ``Neural Architectures for Named Entity Recognition''
+    \item Huang et al. (2015) - ``Bidirectional LSTM-CRF Models for Sequence Tagging''
+\end{enumerate}
+
+\subsection{Useful Links}
+\begin{itemize}
+    \item BC5CDR Dataset: \url{https://biocreative.bioinformatics.udel.edu/tasks/biocreative-v/track-3-cdr/}
+    \item PyTorch Documentation: \url{https://pytorch.org/docs/}
+    \item Streamlit Documentation: \url{https://docs.streamlit.io/}
+\end{itemize}
+
+%==============================================================================
+\section{Contact}
+%==============================================================================
+
+\begin{center}
+\begin{tcolorbox}[colback=gray!10, colframe=gray, width=0.7\textwidth]
+\centering
+\textbf{Team Members}\\[0.3cm]
+Yasser Hamdan\\
+Hassan Najdi\\[0.3cm]
+\textit{For questions, contact via team group chat}
+\end{tcolorbox}
+\end{center}
+
+\vfill
+\begin{center}
+\textit{Last updated: \today}
+\end{center}
+
+\end{document}
