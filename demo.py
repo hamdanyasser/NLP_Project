@@ -16,7 +16,7 @@ from src.models.bilstm_crf import BiLSTMCRF
 def load_model_and_vocab():
     """Load model and vocabularies (cached)."""
     # Load config
-    config_path = "config/config_test.yaml"
+    config_path = "config/config.yaml"
     with open(config_path, 'r') as f:
         config = yaml.safe_load(f)
 
@@ -141,7 +141,7 @@ def main():
         st.sidebar.success(f"Model loaded! (F1: {best_f1:.2%})")
     except Exception as e:
         st.error(f"Error loading model: {e}")
-        st.info("Make sure you've trained the model first:\n`python -m src.training.train --config config/config_test.yaml --model bilstm_crf`")
+        st.info("Make sure you've trained the model first:\n`python -m src.training.train --config config/config.yaml --model bilstm_crf`")
         return
 
     # Main content
