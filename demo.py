@@ -52,8 +52,8 @@ def predict_entities(text, model, word_vocab, label_vocab):
     if not tokens:
         return [], []
 
-    # Convert to IDs
-    token_ids = [word_vocab.get(t, word_vocab.unk_idx) for t in tokens]
+    # Convert to IDs using encode method
+    token_ids = word_vocab.encode(tokens)
 
     # Create tensor
     token_tensor = torch.tensor([token_ids], dtype=torch.long)
